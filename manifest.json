@@ -1,0 +1,61 @@
+{
+  "manifest_version": "0.4",
+  "name": "giky-catalog-review",
+  "version": "0.1.0",
+  "display_name": "Giky API Catalog Review",
+  "description": "Inspect and compare two local Giky API model pricing snapshots.",
+  "author": {
+    "name": "Giky API",
+    "url": "https://gikyapi.com/"
+  },
+  "homepage": "https://gikyapi.com/",
+  "documentation": "https://gikyapi.com/docs/",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.mjs"
+      ],
+      "env": {
+        "GIKY_REVIEW_CURRENT": "${user_config.current_snapshot}",
+        "GIKY_REVIEW_PREVIOUS": "${user_config.previous_snapshot}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "inspect_catalog_model",
+      "description": "Read one model's priced options from a selected local Giky catalog snapshot."
+    },
+    {
+      "name": "compare_catalog_model",
+      "description": "Compare conditional price rows between two selected local Giky catalog snapshots."
+    }
+  ],
+  "user_config": {
+    "current_snapshot": {
+      "type": "file",
+      "title": "Current snapshot",
+      "description": "Select a local Giky API catalog JSON file you saved for review.",
+      "required": true
+    },
+    "previous_snapshot": {
+      "type": "file",
+      "title": "Previous snapshot",
+      "description": "Select an earlier local Giky API catalog JSON file for comparison.",
+      "required": true
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20"
+    }
+  }
+}
