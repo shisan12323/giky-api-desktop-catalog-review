@@ -1,0 +1,28 @@
+name: Exercise published Giky MCPB using MCPJam CLI
+on:
+  push:
+    branches: [verify-mcpjam-stdio-contract]
+    paths:
+      - '.github/workflows/mcpjam-stdio-contract.yml'
+      - '.github/verify-mcpjam-stdio.py'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+      - name: Fetch exact released MCPB and official CLI
+        run: |
+          curl -fsSL https://github.com/shisan12323/giky-api-desktop-catalog-review/releases/download/v0.1.0/giky-catalog-review-0.1.0.mcpb -o "$RUNNER_TEMP/giky.mcpb"
+          printf '%s  %s\n' 08036225d1f0f95648fcd6479ca9a2b5ff6ba179f2685071ba55e6954b8f07a2 "$RUNNER_TEMP/giky.mcpb" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/verified-mcp"
+          unzip -q "$RUNNER_TEMP/giky.mcpb" -d "$RUNNER_TEMP/verified-mcp"
+          npm install --prefix "$RUNNER_TEMP/mcpjam-cli" --ignore-scripts --no-audit --no-fund @mcpjam/cli@7.1.0 @mcpjam/sdk@12.1.0
+      - name: Verify tools and errors without networking
+        run: |
+          sudo unshare -n -- runuser -u "$(id -un)" -- python3 "$PWD/.github/verify-mcpjam-stdio.py" "$RUNNER_TEMP"
