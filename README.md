@@ -13,3 +13,16 @@ The synthetic sample compares a rate of `0.250000` USD per second to `0.280000` 
 The MCP process reads only the two paths configured by the user and rejects malformed files, files over 2 MiB, mismatched currencies, and ambiguous pricing conditions. It needs no Giky API key and performs no requests or generation. The connected desktop application controls how it uses tool results in a conversation.
 
 The [verification run](https://github.com/shisan12323/giky-api-claude-code/actions/runs/47604956194) packed the archive with MCPB CLI 2.1.2, extracted it in a fresh directory, and used the official MCP SDK to call its two stdio tools with synthetic files. The graphical desktop client and official Claude directory review are separate steps.
+
+### Check the MCP connection with MCPJam
+
+For a check without an agent or a model, unzip the published bundle, install MCPJam CLI 7.1.0, and use its stdio transport. For example, with the unpacked `server/` folder and the synthetic fixtures in your current directory:
+
+```sh
+mcpjam --no-telemetry tools list --transport stdio --command node \
+    --command-args "$PWD/server/index.mjs" --format json \
+    -e "GIKY_REVIEW_CURRENT=$PWD/fixtures/current.json" \
+    "GIKY_REVIEW_PREVIOUS=$PWD/fixtures/previous.json"
+```
+
+This should list `inspect_catalog_model` and `compare_catalog_model`. The automated test also calls both tools with synthetic inputs and checks that an unknown model produces a tool error. [See the native test run.](https://github.com/shisan12323/giky-api-desktop-catalog-review/actions/runs/47631706574)
