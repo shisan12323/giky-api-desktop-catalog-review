@@ -1,0 +1,38 @@
+name: LibreFang local catalog and MCP command smoke
+on:
+  push:
+    branches: [verify-giky-librefang-catalog]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - name: Fetch the official released CLI and the existing publisher archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 60 https://github.com/librefang/librefang/releases/download/v2026.10.16/librefang-x86_64-unknown-linux-gnu-mini.tar.gz -o "$RUNNER_TEMP/librefang.tar.gz"
+          echo "cec701dcde4940a343a8610c502fcb0654d831ec9b591507807998f8a6605bb7  $RUNNER_TEMP/librefang.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/clean-home"
+          tar -xzf "$RUNNER_TEMP/librefang.tar.gz" -C "$RUNNER_TEMP/bin"
+          curl -fsSL --max-time 35 https://github.com/shisan12323/giky-api-desktop-catalog-review/releases/download/v0.1.0/giky-catalog-review-0.1.0.mcpb -o "$RUNNER_TEMP/giky.mcpb"
+          echo "08036225d1f0f95648fcd6479ca9a2b5ff6ba179f2685071ba55e6954b8f07a2  $RUNNER_TEMP/giky.mcpb" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/giky.mcpb" -d "$RUNNER_TEMP/bundle"
+      - name: Install from the local catalog and check its command offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime="$(find "$RUNNER_TEMP/bin" -type f -name 'librefang' -print -quit)"
+          test -x "$runtime"
+          sudo unshare -n -- runuser -u "$(id -un)" -- env -i \
+            HOME="$RUNNER_TEMP/clean-home" PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" \
+            bash .github/librefang/verify-local.sh "$runtime" "$RUNNER_TEMP/bundle" "$GITHUB_WORKSPACE"
