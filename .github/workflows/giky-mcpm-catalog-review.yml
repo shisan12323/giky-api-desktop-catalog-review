@@ -1,0 +1,31 @@
+name: Verify Giky Catalog Review in MCPM
+on:
+  push:
+    branches: [verify-giky-mcpm-catalog-review]
+    paths:
+      - '.github/workflows/giky-mcpm-catalog-review.yml'
+      - '.github/mcpm/**'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+      - uses: astral-sh/setup-uv@v6
+      - name: Prepare the official source and published MCP bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/mcpm-source" "$RUNNER_TEMP/mcp-bundle"
+          curl -fsSL https://codeload.github.com/pathintegral-institute/mcpm.sh/tar.gz/6690e05d56d227c9d3a6dfb002e9fc0f61391b4b | tar -xz -C "$RUNNER_TEMP/mcpm-source" --strip-components 1
+          curl -fsSL https://github.com/shisan12323/giky-api-desktop-catalog-review/releases/download/v0.1.0/giky-catalog-review-0.1.0.mcpb -o "$RUNNER_TEMP/giky.mcpb"
+          printf '%s  %s\n' 08036225d1f0f95648fcd6479ca9a2b5ff6ba179f2685071ba55e6954b8f07a2 "$RUNNER_TEMP/giky.mcpb" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/giky.mcpb" -d "$RUNNER_TEMP/mcp-bundle"
+          cd "$RUNNER_TEMP/mcpm-source"
+          uv sync --frozen --no-dev --python 3.12
+      - name: Install from a seeded native registry cache, then exercise stdio without a network
+        run: |
+          sudo unshare -n -- runuser -u "$(id -un)" -- python3 "$PWD/.github/mcpm/verify.py" "$RUNNER_TEMP" "$PWD"
