@@ -1,0 +1,57 @@
+name: Verify and publish the Giky Catalog Review Nix flake
+on:
+  push:
+    branches: [main]
+    paths: ['flake.nix', 'flake.lock', 'examples/nix/**', '.github/workflows/nix-flake.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Lock and check the exact MCP bundle and its Linux wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix --version
+          if [ ! -f flake.lock ]; then
+            nix flake lock
+            git add flake.lock
+          fi
+          nix flake check --no-update-lock-file --print-build-logs
+          nix build --no-update-lock-file --no-link .#default
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: flake-lock
+          path: flake.lock
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == 'shisan12323'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the reviewed lock in the exact source revision
+        run: git ls-files --error-unmatch flake.lock
+      - uses: DeterminateSystems/flakehub-push@e001ee821cdb763ef120c01f1048bfb2f938bb9c
+        with:
+          visibility: public
+          rolling: true
+          source-revision: e001ee821cdb763ef120c01f1048bfb2f938bb9c
+          error-on-conflict: true
+          include-output-paths: false
+          extra-labels: mcp,developer-tools
