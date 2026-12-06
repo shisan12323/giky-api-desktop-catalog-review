@@ -26,3 +26,5 @@ mcpjam --no-telemetry tools list --transport stdio --command node \
 ```
 
 This should list `inspect_catalog_model` and `compare_catalog_model`. The automated test also calls both tools with synthetic inputs and checks that an unknown model produces a tool error. [See the native test run.](https://github.com/shisan12323/giky-api-desktop-catalog-review/actions/runs/47631706574)
+
+For terminal workflows, see the [MCPorter configuration](examples/mcporter/README.md) and its verified offline example.
