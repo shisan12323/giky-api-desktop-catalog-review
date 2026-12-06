@@ -1,0 +1,38 @@
+name: Offline MCPorter compatibility
+on:
+  push:
+    branches: [verify-giky-mcporter-0-17-2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - name: Prepare the pinned client and original publisher bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          soname=mcporter@0.17.2
+          expected=sha512-/WJX5bKyvrW1PEdy58dUyBBCkG7zISUdiUWBEclBxavC34R88G8omtTPLPCxSmm40mccnIvHdUKWITd1HYCtJA==
+          test "$(npm view "$soname" dist.integrity)" = "$expected"
+          npm install --prefix "$RUNNER_TEMP/mcporter" --ignore-scripts --no-audit --no-fund "$soname"
+          curl -fsSL --max-time 35 https://github.com/shisan12323/giky-api-desktop-catalog-review/releases/download/v0.1.0/giky-catalog-review-0.1.0.mcpb -o "$RUNNER_TEMP/giky.mcpb"
+          echo "08036225d1f0f95648fcd6479ca9a2b5ff6ba179f2685071ba55e6954b8f07a2  $RUNNER_TEMP/giky.mcpb" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/giky.mcpb" -d "$RUNNER_TEMP/bundle"
+      - name: Discover and call only the configured local MCP server
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/isolated-home"
+          sudo unshare -n -- runuser -u "$(id -un)" -- env -i \
+            HOME="$RUNNER_TEMP/isolated-home" PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" \
+            CI=1 MCPORTER_OAUTH_NO_BROWSER=1 \
+            bash .github/verify-mcporter-local.sh "$RUNNER_TEMP/mcporter" "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/isolated-home"
